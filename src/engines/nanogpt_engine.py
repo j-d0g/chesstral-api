@@ -174,7 +174,20 @@ class NanoGPTEngine(ChessEngine):
         self.encode = None
         self.decode = None
         self.model_available = False
-        
+
+    @property
+    def available(self) -> bool:
+        """Whether a real checkpoint has been loaded.
+
+        EngineFactory._test_engine_availability reads ``engine.available`` via
+        getattr to decide whether to report the engine as available. Without
+        this property the attribute would be missing and getattr's default of
+        True would mis-report nanogpt as available even when no checkpoint was
+        loaded. Mirroring model_available keeps availability tied to a real
+        checkpoint load.
+        """
+        return self.model_available
+
     async def initialize(self) -> None:
         """Load the NanoGPT model"""
         try:
