@@ -92,3 +92,16 @@ def test_factory_create_unknown_engine_raises():
     factory = EngineFactory()
     with pytest.raises(ValueError):
         run_async(factory._create_engine("totally-unknown"))
+
+
+def test_factory_create_replicate_raises_value_error():
+    """T-10: the dead ReplicateEngine branch was removed.
+
+    ``replicate_engine.py`` never existed, so the old ``elif`` branch could only
+    ever raise ImportError if reached. With the branch gone, ``replicate`` is
+    treated like any other unknown engine and raises ValueError (not
+    ImportError).
+    """
+    factory = EngineFactory()
+    with pytest.raises(ValueError):
+        run_async(factory._create_engine("replicate"))

@@ -122,11 +122,7 @@ class EngineFactory:
         elif engine_type == "deepseek":
             from .deepseek_engine import DeepSeekEngine
             return DeepSeekEngine(model or "deepseek-chat")
-            
-        elif engine_type == "replicate":
-            from .replicate_engine import ReplicateEngine
-            return ReplicateEngine(model or "meta/llama-2-70b-chat")
-            
+
         elif engine_type == "stockfish":
             from .stockfish_engine import StockfishEngine
             return StockfishEngine()

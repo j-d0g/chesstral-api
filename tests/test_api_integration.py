@@ -232,3 +232,34 @@ def test_eval_without_factory(client_no_factory):
     payload = {"fen": chess.Board().fen(), "depth": 10}
     resp = client_no_factory.post("/api/eval", json=payload)
     assert resp.status_code == 503
+
+
+# ---------------------------------------------------------------------------
+# Global exception handler (TB-API-2)
+# ---------------------------------------------------------------------------
+
+def test_global_exception_handler_returns_json_500():
+    """An unhandled exception must be serialized as a JSON 500 Response.
+
+    Regression for TB-API-2: the handler previously *returned* an
+    ``HTTPException`` (an exception object, not a Starlette ``Response``), so
+    the framework could not serialize it -- the client received a 500 with an
+    empty body and no content-type. The fixed handler returns a
+    ``JSONResponse`` carrying a JSON error body.
+    """
+    # Register a route that raises a generic (non-HTTP) exception so the
+    # global Exception handler is exercised.
+    @main.app.get("/api/_boom_tb_api_2")
+    async def _boom():  # pragma: no cover - body raises before returning
+        raise RuntimeError("kaboom")
+
+    # raise_server_exceptions=False so the TestClient surfaces the handler's
+    # response instead of re-raising the original error.
+    client = TestClient(main.app, raise_server_exceptions=False)
+    resp = client.get("/api/_boom_tb_api_2")
+
+    assert resp.status_code == 500
+    assert resp.headers["content-type"].startswith("application/json")
+    body = resp.json()  # must be valid JSON, not an empty body
+    assert "detail" in body
+    assert body["detail"] == "Internal server error"

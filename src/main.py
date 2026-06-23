@@ -4,6 +4,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
@@ -571,10 +572,16 @@ async def get_api_keys_status():
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request, exc):
-    """Global exception handler for unhandled errors"""
+    """Global exception handler for unhandled errors.
+
+    Starlette expects an exception handler to return a ``Response``; returning
+    an ``HTTPException`` (an exception object) leaves the client with an empty,
+    content-type-less 500. Return a proper ``JSONResponse`` so the error is
+    serialized correctly.
+    """
     logger.error(f"Unhandled exception: {exc}")
     logger.error(traceback.format_exc())
-    return HTTPException(status_code=500, detail="Internal server error")
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
 if __name__ == "__main__":

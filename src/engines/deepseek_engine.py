@@ -174,91 +174,21 @@ class DeepSeekEngine(ChessEngine):
         raise Exception(f"Failed to get valid move after {max_retries} attempts")
     
     def _extract_and_validate_move(self, response: str, board: chess.Board) -> str:
-        """Extract and validate a move from the response, with specific error messages"""
-        
-        # Clean the response
-        response = response.strip()
-        
-        # Try to find a valid move in the response
-        potential_moves = []
-        
-        # Split by various delimiters and try each part
-        for delimiter in [' ', '\n', '\t', ',', '.', '!', '?', ':', ';']:
-            potential_moves.extend(response.split(delimiter))
-        
-        # Also try the whole response
-        potential_moves.append(response)
-        
-        # Get legal moves for error messages
-        legal_moves = list(board.legal_moves)
-        legal_moves_san = [board.san(move) for move in legal_moves]
-        
-        for potential_move in potential_moves:
-            clean_move = potential_move.strip(".,!?()[]{}\"' \n\t")
-            
-            if not clean_move:
-                continue
-                
-            try:
-                # Try to parse as SAN first
-                parsed_move = board.parse_san(clean_move)
-                return clean_move  # Return the original SAN notation
-                
-            except chess.IllegalMoveError:
-                # Try UCI format
-                try:
-                    uci_move = chess.Move.from_uci(clean_move)
-                    if uci_move in legal_moves:
-                        return board.san(uci_move)  # Convert to SAN
-                except:
-                    pass
-                    
-            except chess.AmbiguousMoveError:
-                raise ValueError(f"Ambiguous move: '{clean_move}'. Please specify the file of the origin piece (e.g., Nhg8 instead of Ng8) or use UCI format. Legal moves: {', '.join(legal_moves_san[:10])}...")
-                
-            except chess.InvalidMoveError:
-                continue  # Try next potential move
-        
-        # No valid move found in any part of the response
-        raise ValueError(f"No valid move found in response: '{response}'. Please provide a legal move in standard algebraic notation. Legal moves: {', '.join(legal_moves_san[:10])}...")
-    
+        """Extract and validate a move from the response.
+
+        Delegates to the shared base-class implementation; DeepSeek's move
+        extraction is identical to the standard SAN/UCI parsing logic.
+        """
+        return self.extract_and_validate_move(response, board)
+
     def _extract_move(self, response: str, board: chess.Board) -> str:
         """Legacy method - now calls the new validation method"""
         return self._extract_and_validate_move(response, board)
-    
+
     def _build_prompt(self, board: chess.Board, pgn_moves: list) -> str:
-        """Build the prompt for DeepSeek, emphasizing PGN context"""
-        prompt_parts = []
-        
-        # Start with game context if we have PGN moves
-        if pgn_moves and len(pgn_moves) > 0:
-            # Format PGN moves nicely
-            move_pairs = []
-            for i in range(0, len(pgn_moves), 2):
-                move_num = (i // 2) + 1
-                white_move = pgn_moves[i]
-                black_move = pgn_moves[i + 1] if i + 1 < len(pgn_moves) else ""
-                if black_move:
-                    move_pairs.append(f"{move_num}. {white_move} {black_move}")
-                else:
-                    move_pairs.append(f"{move_num}. {white_move}")
-            
-            prompt_parts.append("Game so far:")
-            prompt_parts.append(" ".join(move_pairs))
-            prompt_parts.append("")
-        
-        # Add current position info
-        color = "White" if board.turn else "Black"
-        prompt_parts.append(f"Current position: {color} to move")
-        
-        # Add FEN as backup context
-        prompt_parts.append(f"FEN: {board.fen()}")
-        
-        # Add tactical context
-        if board.is_check():
-            prompt_parts.append("Note: The king is in check!")
-        
-        # Request the move
-        prompt_parts.append(f"What is the best move for {color}?")
-        
-        return "\n".join(prompt_parts) 
+        """Build the prompt for DeepSeek.
+
+        Delegates to the shared base-class prompt builder; DeepSeek uses the
+        standard prompt format.
+        """
+        return self.build_prompt(board, pgn_moves)
