@@ -146,12 +146,18 @@ class GPT(nn.Module):
         for _ in range(max_new_tokens):
             idx_cond = idx if idx.size(1) <= self.config.block_size else idx[:, -self.config.block_size:]
             logits, _ = self(idx_cond)
-            logits = logits[:, -1, :] / temperature
-            if top_k is not None:
-                v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
-                logits[logits < v[:, [-1]]] = -float('Inf')
-            probs = F.softmax(logits, dim=-1)
-            idx_next = torch.multinomial(probs, num_samples=1)
+            logits = logits[:, -1, :]
+            if temperature == 0.0:
+                # Greedy decoding. Dividing by 0 would produce inf/nan and crash
+                # multinomial; temperature=0 is a valid "deterministic" request.
+                idx_next = torch.argmax(logits, dim=-1, keepdim=True)
+            else:
+                logits = logits / temperature
+                if top_k is not None:
+                    v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
+                    logits[logits < v[:, [-1]]] = -float('Inf')
+                probs = F.softmax(logits, dim=-1)
+                idx_next = torch.multinomial(probs, num_samples=1)
             # For nanogpt models, 0 is the space index
             # If we break here, we can significantly speed up inference
             # But this is a hardcoded assumption specific to my models
@@ -266,7 +272,15 @@ class NanoGPTEngine(ChessEngine):
             
             # Initialize model
             self.model = GPT(config)
-            self.model.load_state_dict(checkpoint['model'])
+            # nanoGPT checkpoints saved after torch.compile() carry an
+            # '_orig_mod.' prefix on every key; strip it so the state dict
+            # matches this GPT module (standard nanoGPT load fix).
+            state_dict = checkpoint['model']
+            unwanted_prefix = '_orig_mod.'
+            for k in list(state_dict.keys()):
+                if k.startswith(unwanted_prefix):
+                    state_dict[k[len(unwanted_prefix):]] = state_dict.pop(k)
+            self.model.load_state_dict(state_dict)
             self.model.eval()
             self.model.to(self.device)
             
